@@ -1,24 +1,72 @@
 import { useEffect, useRef, useState } from 'react';
-import { ExternalLink, Eye, FolderGit2, Layers, X } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { ChevronLeft, ChevronRight, ExternalLink, Eye, FolderGit2, Layers, X } from 'lucide-react';
+import { AnimatePresence, motion, type PanInfo } from 'motion/react';
 import { PORTFOLIO_CONFIG, type ProjectItem } from '../data/portfolio';
 
 interface ProjectsSectionProps {
   onSelectPlaceholderLink: (item: { title: string; url: string; note: string }) => void;
 }
 
+const slideVariants = {
+  enter: (direction: number) => ({
+    y: direction >= 0 ? '100%' : '-100%',
+    scale: 0.95,
+    opacity: 0.35,
+  }),
+  center: {
+    y: 0,
+    scale: 1,
+    opacity: 1,
+  },
+  exit: (direction: number) => ({
+    y: direction >= 0 ? '-24%' : '24%',
+    scale: 0.93,
+    opacity: 0,
+  }),
+};
+
 function ProjectCard({
   project,
+  index,
   onOpenDetails,
   onSelectPlaceholderLink,
 }: {
   project: ProjectItem;
+  index: number;
   onOpenDetails: (project: ProjectItem) => void;
   onSelectPlaceholderLink: (item: { title: string; url: string; note: string }) => void;
 }) {
   const cardRef = useRef<HTMLDivElement | null>(null);
   const [tilt, setTilt] = useState({ rotateX: 0, rotateY: 0 });
   const [imgError, setImgError] = useState(false);
+  const [[slideIndex, direction], setSlide] = useState<[number, number]>([0, 1]);
+
+  const images = project.gallery && project.gallery.length > 0 ? project.gallery : [project.image];
+  const hasGallery = images.length > 1;
+  const activeSrc = images[slideIndex] ?? project.image;
+  const isContain = project.imageFit === 'contain';
+
+  const paginate = (newDirection: number) => {
+    setImgError(false);
+    setSlide(([prev]) => [
+      (prev + newDirection + images.length) % images.length,
+      newDirection,
+    ]);
+  };
+
+  const jumpToSlide = (targetIdx: number) => {
+    setImgError(false);
+    setSlide(([prev]) => [targetIdx, targetIdx >= prev ? 1 : -1]);
+  };
+
+  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (!hasGallery) return;
+    if (info.offset.x < -45 || info.velocity.x < -300) {
+      paginate(1);
+    } else if (info.offset.x > 45 || info.velocity.x > 300) {
+      paginate(-1);
+    }
+  };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== 'mouse') return;
@@ -41,43 +89,122 @@ function ProjectCard({
   return (
     <motion.article
       ref={cardRef}
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
+      initial={{ opacity: 0, y: 54, scale: 0.96 }}
+      whileInView={{ opacity: 1, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.15 }}
+      transition={{ duration: 0.65, delay: index * 0.12, ease: [0.16, 1, 0.3, 1] }}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
       style={{
         transform: `perspective(1000px) rotateX(${tilt.rotateX}deg) rotateY(${tilt.rotateY}deg)`,
         transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
       }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#0B1126] shadow-md shadow-slate-900/5 dark:shadow-black/30 hover:border-blue-400/70 dark:hover:border-blue-500/60"
+      className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 dark:border-slate-800/90 bg-white dark:bg-[#0B1126] shadow-md shadow-slate-900/5 dark:shadow-black/30 hover:-translate-y-1 hover:border-blue-400/70 dark:hover:border-blue-500/60 hover:shadow-xl hover:shadow-blue-950/10 dark:hover:shadow-blue-950/40"
     >
-      {/* Thumbnail Area */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden bg-slate-900">
+      {/* Thumbnail Area with Swipe-Up Carousel */}
+      <div className="relative aspect-[4/3] w-full overflow-hidden bg-gradient-to-br from-[#070B1E] via-[#0E1538] to-[#17123B] select-none">
         {!imgError ? (
-          <img
-            src={project.image}
-            alt={project.imageAlt}
-            referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
+          <AnimatePresence initial={false} custom={direction} mode="popLayout">
+            <motion.div
+              key={`${project.id}-${slideIndex}`}
+              custom={direction}
+              variants={slideVariants}
+              initial="enter"
+              animate="center"
+              exit="exit"
+              transition={{
+                y: { type: 'spring', stiffness: 310, damping: 30 },
+                scale: { duration: 0.34, ease: [0.16, 1, 0.3, 1] },
+                opacity: { duration: 0.25 },
+              }}
+              drag={hasGallery ? 'x' : false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.22}
+              onDragEnd={handleDragEnd}
+              className={`absolute inset-0 flex items-center justify-center ${
+                hasGallery ? 'cursor-grab active:cursor-grabbing' : ''
+              } ${isContain ? 'p-3 pb-10' : ''}`}
+            >
+              <img
+                src={activeSrc}
+                alt={`${project.imageAlt}${hasGallery ? ` (${slideIndex + 1} of ${images.length})` : ''}`}
+                referrerPolicy="no-referrer"
+                draggable={false}
+                onError={() => setImgError(true)}
+                className={
+                  isContain
+                    ? 'h-full w-auto max-w-full rounded-xl object-contain shadow-2xl ring-1 ring-white/10'
+                    : 'h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.03]'
+                }
+              />
+            </motion.div>
+          </AnimatePresence>
         ) : (
-          <div className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-br from-[#0B122D] via-[#131C45] to-[#1D1542] p-6 text-center">
+          <div className="flex h-full w-full flex-col items-center justify-center p-6 text-center">
             <Layers className="h-10 w-10 text-blue-400" />
             <span className="mt-3 font-display text-base font-semibold text-white">
               {project.title}
             </span>
           </div>
         )}
+
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent"
         />
-        <div className="absolute bottom-3 left-4 right-4 flex items-center justify-between text-xs text-slate-200">
+
+        {hasGallery && (
+          <>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                paginate(-1);
+              }}
+              aria-label="Previous project screenshot"
+              className="absolute left-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/70 text-white opacity-90 hover:bg-slate-950/95 transition-all cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                paginate(1);
+              }}
+              aria-label="Next project screenshot"
+              className="absolute right-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-8 w-8 items-center justify-center rounded-full bg-slate-950/70 text-white opacity-90 hover:bg-slate-950/95 transition-all cursor-pointer"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
+        )}
+
+        <div className="pointer-events-none absolute bottom-3 left-4 right-4 z-10 flex items-center justify-between gap-2 text-xs text-slate-200">
           <span className="font-medium">{project.category}</span>
-          <span className="font-mono text-slate-300">Concept Visual</span>
+          <div className="pointer-events-auto flex items-center gap-2.5">
+            {hasGallery && (
+              <div className="flex items-center gap-1.5" aria-label="Screenshot selector">
+                {images.map((_, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    aria-label={`View screenshot ${idx + 1}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      jumpToSlide(idx);
+                    }}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      idx === slideIndex ? 'w-4 bg-white' : 'w-1.5 bg-white/50 hover:bg-white/80'
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
+            <span className="font-mono text-slate-200 tabular-nums">
+              {hasGallery ? `${slideIndex + 1} / ${images.length}` : project.visualLabel || 'Concept Visual'}
+            </span>
+          </div>
         </div>
       </div>
 
@@ -168,15 +295,60 @@ function ProjectCard({
 
 export function ProjectsSection({ onSelectPlaceholderLink }: ProjectsSectionProps) {
   const [activeProject, setActiveProject] = useState<ProjectItem | null>(null);
+  const [[modalImageIndex, modalDirection], setModalSlide] = useState<[number, number]>([0, 1]);
+
+  const openModal = (project: ProjectItem) => {
+    setModalSlide([0, 1]);
+    setActiveProject(project);
+  };
+
+  const modalImages = activeProject
+    ? activeProject.gallery && activeProject.gallery.length > 0
+      ? activeProject.gallery
+      : [activeProject.image]
+    : [];
+
+  const paginateModal = (newDirection: number) => {
+    if (modalImages.length <= 1) return;
+    setModalSlide(([prev]) => [
+      (prev + newDirection + modalImages.length) % modalImages.length,
+      newDirection,
+    ]);
+  };
+
+  const jumpModal = (targetIdx: number) => {
+    setModalSlide(([prev]) => [targetIdx, targetIdx >= prev ? 1 : -1]);
+  };
+
+  const handleModalDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (modalImages.length <= 1) return;
+    if (info.offset.x < -45 || info.velocity.x < -300) {
+      paginateModal(1);
+    } else if (info.offset.x > 45 || info.velocity.x > 300) {
+      paginateModal(-1);
+    }
+  };
 
   useEffect(() => {
     if (!activeProject) return;
+    const len = modalImages.length;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveProject(null);
+      if (e.key === 'Escape') {
+        setActiveProject(null);
+        return;
+      }
+      if (len <= 1) return;
+      if (e.key === 'ArrowRight') {
+        setModalSlide(([prev]) => [(prev + 1) % len, 1]);
+      } else if (e.key === 'ArrowLeft') {
+        setModalSlide(([prev]) => [(prev - 1 + len) % len, -1]);
+      }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeProject]);
+  }, [activeProject, modalImages.length]);
+
+  const modalIsContain = activeProject?.imageFit === 'contain';
 
   return (
     <section
@@ -192,16 +364,17 @@ export function ProjectsSection({ onSelectPlaceholderLink }: ProjectsSectionProp
             Things I&apos;ve Built
           </h2>
           <p className="mt-3 text-base text-slate-600 dark:text-slate-300">
-            Hands-on projects across mobile application architecture and responsive web storefronts. Links marked as placeholders can be updated directly as repositories and live previews are published.
+            Hands-on projects across responsive web storefronts and Android applications. Swipe or click through screenshots on each project card, or open full details.
           </p>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
-          {PORTFOLIO_CONFIG.projects.map((project) => (
+        <div className="mt-10 grid grid-cols-1 gap-8 md:grid-cols-2">
+          {PORTFOLIO_CONFIG.projects.map((project, index) => (
             <ProjectCard
               key={project.id}
               project={project}
-              onOpenDetails={setActiveProject}
+              index={index}
+              onOpenDetails={openModal}
               onSelectPlaceholderLink={onSelectPlaceholderLink}
             />
           ))}
@@ -219,7 +392,7 @@ export function ProjectsSection({ onSelectPlaceholderLink }: ProjectsSectionProp
             role="dialog"
             aria-modal="true"
             aria-labelledby="project-modal-title"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4"
             onClick={() => setActiveProject(null)}
           >
             <motion.div
@@ -228,24 +401,103 @@ export function ProjectsSection({ onSelectPlaceholderLink }: ProjectsSectionProp
               exit={{ opacity: 0, scale: 0.96, y: 12 }}
               transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-2xl overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1126] shadow-2xl"
+              className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0B1126] shadow-2xl"
             >
-              <div className="relative aspect-[16/9] w-full overflow-hidden bg-slate-900">
-                <img
-                  src={activeProject.image}
-                  alt={activeProject.imageAlt}
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
-                />
+              <div className="relative aspect-[16/9] w-full overflow-hidden bg-gradient-to-br from-[#070B1E] via-[#0E1538] to-[#17123B] select-none">
+                <AnimatePresence initial={false} custom={modalDirection} mode="popLayout">
+                  <motion.div
+                    key={`${activeProject.id}-modal-${modalImageIndex}`}
+                    custom={modalDirection}
+                    variants={slideVariants}
+                    initial="enter"
+                    animate="center"
+                    exit="exit"
+                    transition={{
+                      y: { type: 'spring', stiffness: 310, damping: 30 },
+                      scale: { duration: 0.34, ease: [0.16, 1, 0.3, 1] },
+                      opacity: { duration: 0.25 },
+                    }}
+                    drag={modalImages.length > 1 ? 'x' : false}
+                    dragConstraints={{ left: 0, right: 0 }}
+                    dragElastic={0.22}
+                    onDragEnd={handleModalDragEnd}
+                    className={`absolute inset-0 flex items-center justify-center ${
+                      modalImages.length > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                    } ${modalIsContain ? 'p-4' : ''}`}
+                  >
+                    <img
+                      src={modalImages[modalImageIndex] ?? activeProject.image}
+                      alt={activeProject.imageAlt}
+                      referrerPolicy="no-referrer"
+                      draggable={false}
+                      className={
+                        modalIsContain
+                          ? 'h-full w-auto max-w-full rounded-xl object-contain shadow-2xl ring-1 ring-white/15'
+                          : 'h-full w-full object-cover object-top'
+                      }
+                    />
+                  </motion.div>
+                </AnimatePresence>
+
+                {modalImages.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => paginateModal(-1)}
+                      aria-label="Previous screenshot"
+                      className="absolute left-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/70 text-white hover:bg-slate-900 transition-colors cursor-pointer"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => paginateModal(1)}
+                      aria-label="Next screenshot"
+                      className="absolute right-3 top-1/2 z-10 -translate-y-1/2 inline-flex h-9 w-9 items-center justify-center rounded-full bg-slate-950/70 text-white hover:bg-slate-900 transition-colors cursor-pointer"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setActiveProject(null)}
                   aria-label="Close project details"
-                  className="absolute top-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-900 transition-colors cursor-pointer"
+                  className="absolute top-3 right-3 z-10 inline-flex h-9 w-9 items-center justify-center rounded-lg bg-slate-950/75 text-white hover:bg-slate-900 transition-colors cursor-pointer"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
+
+              {modalImages.length > 1 && (
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#080D21] p-3">
+                  {modalImages.map((src, idx) => (
+                    <button
+                      key={src}
+                      type="button"
+                      onClick={() => jumpModal(idx)}
+                      aria-label={`Select screenshot ${idx + 1}`}
+                      className={`relative aspect-[16/10] overflow-hidden rounded-lg border-2 bg-slate-900 transition-all cursor-pointer ${
+                        idx === modalImageIndex
+                          ? 'border-blue-600 dark:border-blue-400 opacity-100'
+                          : 'border-transparent opacity-65 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={src}
+                        alt={`${activeProject.title} preview ${idx + 1}`}
+                        referrerPolicy="no-referrer"
+                        className={
+                          modalIsContain
+                            ? 'h-full w-full object-contain'
+                            : 'h-full w-full object-cover object-top'
+                        }
+                      />
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <div className="p-6 sm:p-8">
                 <p className="text-xs font-medium text-blue-600 dark:text-blue-400">
@@ -269,6 +521,20 @@ export function ProjectsSection({ onSelectPlaceholderLink }: ProjectsSectionProp
                     </li>
                   ))}
                 </ul>
+
+                {activeProject.githubUrl && (
+                  <div className="mt-5 flex flex-wrap gap-3">
+                    <a
+                      href={activeProject.githubUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500 transition-colors"
+                    >
+                      <FolderGit2 className="h-3.5 w-3.5" />
+                      <span>View GitHub Repository</span>
+                    </a>
+                  </div>
+                )}
 
                 <p className="mt-5 rounded-lg bg-slate-100 dark:bg-slate-900/80 px-3.5 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400">
                   {activeProject.statusNote}
