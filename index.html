@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en" class="dark scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>COGNEXIS — Dhruvit Chauhan | Full Stack Web &amp; App Developer</title>
+    <link
+      rel="icon"
+      type="image/png"
+      href="/assets/aistudio/Glossy_Cyan_Interlocking_Loop_Logo_04f42bf8.png"
+    />
+    <link
+      rel="apple-touch-icon"
+      href="/assets/aistudio/Glossy_Cyan_Interlocking_Loop_Logo_04f42bf8.png"
+    />
+    <meta
+      name="description"
+      content="Portfolio of Dhruvit Chauhan under COGNEXIS — Full Stack Web & App Developer crafting modern websites, Android applications, UI/UX interfaces, and backend systems."
+    />
+    <meta property="og:title" content="COGNEXIS — Dhruvit Chauhan | Full Stack Web & App Developer" />
+    <meta
+      property="og:description"
+      content="Turning ideas into digital reality through web development, Android applications, UI/UX design, and full stack engineering."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('cognexis-theme');
+          var root = document.documentElement;
+          if (saved === 'light') {
+            root.classList.remove('dark');
+          } else if (saved === 'dark') {
+            root.classList.add('dark');
+          } else {
+            var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+            if (prefersDark) {
+              root.classList.add('dark');
+            } else {
+              root.classList.add('dark');
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-white text-slate-900 dark:bg-[#060918] dark:text-slate-100 antialiased selection:bg-blue-600 selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
