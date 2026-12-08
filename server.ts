@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
+import nodemailer from 'nodemailer';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -9,6 +10,7 @@ const __dirname = path.dirname(__filename);
 
 const PORT = Number(process.env.PORT) || 3000;
 const isProd = process.env.NODE_ENV === 'production';
+const DEFAULT_CONTACT_EMAIL = 'dhruvitchauhan09@gmail.com';
 
 async function startServer() {
   const app = express();
@@ -45,11 +47,59 @@ async function startServer() {
       return;
     }
 
+    const contactToEmail = process.env.CONTACT_TO_EMAIL || DEFAULT_CONTACT_EMAIL;
+    const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
+    const gmailUser = process.env.GMAIL_USER || contactToEmail;
+    const smtpHost = process.env.SMTP_HOST;
+    const smtpPort = Number(process.env.SMTP_PORT) || 587;
+    const smtpUser = process.env.SMTP_USER;
+    const smtpPass = process.env.SMTP_PASS;
     const resendKey = process.env.RESEND_API_KEY;
-    const contactToEmail = process.env.CONTACT_TO_EMAIL;
+    const web3formsKey = process.env.WEB3FORMS_ACCESS_KEY;
     const webhookUrl = process.env.CONTACT_WEBHOOK_URL;
 
-    if (resendKey && contactToEmail) {
+    // 1. Gmail App Password or Custom SMTP via Nodemailer
+    if ((gmailUser && gmailAppPassword) || (smtpHost && smtpUser && smtpPass)) {
+      try {
+        const transporter =
+          smtpHost && smtpUser && smtpPass
+            ? nodemailer.createTransport({
+                host: smtpHost,
+                port: smtpPort,
+                secure: smtpPort === 465,
+                auth: { user: smtpUser, pass: smtpPass },
+              })
+            : nodemailer.createTransport({
+                service: 'gmail',
+                auth: { user: gmailUser, pass: gmailAppPassword },
+              });
+
+        const fromAddress = smtpHost && smtpUser ? smtpUser : gmailUser;
+
+        await transporter.sendMail({
+          from: `"COGNEXIS Portfolio" <${fromAddress}>`,
+          to: contactToEmail,
+          replyTo: `"${name}" <${email}>`,
+          subject: `[COGNEXIS] ${subject}`,
+          text: `Name: ${name}\nEmail: ${email}\nSubject: ${subject}\n\n${message}`,
+        });
+
+        res.status(200).json({ delivered: true, configured: true });
+        return;
+      } catch (err) {
+        console.error('SMTP email delivery failed:', err);
+        res.status(502).json({
+          delivered: false,
+          configured: true,
+          message:
+            'Server email delivery failed. Please send your message directly using Gmail or your email app below.',
+        });
+        return;
+      }
+    }
+
+    // 2. Resend API
+    if (resendKey) {
       try {
         const upstream = await fetch('https://api.resend.com/emails', {
           method: 'POST',
@@ -70,7 +120,8 @@ async function startServer() {
           res.status(502).json({
             delivered: false,
             configured: true,
-            message: 'Email provider rejected the delivery request. Please use direct email below.',
+            message:
+              'Email provider rejected the delivery request. Please send directly using Gmail or your email app below.',
           });
           return;
         }
@@ -81,12 +132,56 @@ async function startServer() {
         res.status(502).json({
           delivered: false,
           configured: true,
-          message: 'Failed to reach email provider. Please use direct email below.',
+          message:
+            'Failed to reach email provider. Please send directly using Gmail or your email app below.',
         });
         return;
       }
     }
 
+    // 3. Web3Forms API
+    if (web3formsKey) {
+      try {
+        const upstream = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+          },
+          body: JSON.stringify({
+            access_key: web3formsKey,
+            name,
+            email,
+            subject: `[COGNEXIS] ${subject}`,
+            message,
+          }),
+        });
+
+        const payload = (await upstream.json().catch(() => null)) as { success?: boolean } | null;
+        if (!upstream.ok || !payload?.success) {
+          res.status(502).json({
+            delivered: false,
+            configured: true,
+            message:
+              'Email service rejected the submission. Please send directly using Gmail or your email app below.',
+          });
+          return;
+        }
+
+        res.status(200).json({ delivered: true, configured: true });
+        return;
+      } catch {
+        res.status(502).json({
+          delivered: false,
+          configured: true,
+          message:
+            'Failed to reach email service. Please send directly using Gmail or your email app below.',
+        });
+        return;
+      }
+    }
+
+    // 4. Generic Webhook
     if (webhookUrl) {
       try {
         const upstream = await fetch(webhookUrl, {
@@ -97,6 +192,7 @@ async function startServer() {
             email,
             subject,
             message,
+            to: contactToEmail,
             submittedAt: new Date().toISOString(),
           }),
         });
@@ -105,7 +201,8 @@ async function startServer() {
           res.status(502).json({
             delivered: false,
             configured: true,
-            message: 'Contact webhook returned an error. Please use direct email below.',
+            message:
+              'Contact webhook returned an error. Please send directly using Gmail or your email app below.',
           });
           return;
         }
@@ -116,7 +213,8 @@ async function startServer() {
         res.status(502).json({
           delivered: false,
           configured: true,
-          message: 'Failed to reach contact webhook. Please use direct email below.',
+          message:
+            'Failed to reach contact webhook. Please send directly using Gmail or your email app below.',
         });
         return;
       }
@@ -125,8 +223,7 @@ async function startServer() {
     res.status(503).json({
       delivered: false,
       configured: false,
-      message:
-        'Your form inputs are valid, but no email delivery service (RESEND_API_KEY + CONTACT_TO_EMAIL or CONTACT_WEBHOOK_URL) is configured on this server yet.',
+      message: `Your message is validated and ready, but automated server email delivery isn't connected yet. Send it directly to ${contactToEmail} using one of the quick options below:`,
     });
   });
 

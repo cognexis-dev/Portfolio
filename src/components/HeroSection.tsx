@@ -1,4 +1,4 @@
-import { ArrowRight, Code2, Github, Instagram, Linkedin, Sparkles } from 'lucide-react';
+import { ArrowRight, Code2, Github, Instagram, Sparkles } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PORTFOLIO_CONFIG, type SocialLinkItem } from '../data/portfolio';
 import { HeroScene3D } from './HeroScene3D';
@@ -12,8 +12,6 @@ function getSocialIcon(id: SocialLinkItem['id']) {
   switch (id) {
     case 'github':
       return <Github className="h-4 w-4" />;
-    case 'linkedin':
-      return <Linkedin className="h-4 w-4" />;
     case 'instagram':
       return <Instagram className="h-4 w-4" />;
   }

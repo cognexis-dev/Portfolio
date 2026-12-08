@@ -1,5 +1,5 @@
 export interface SocialLinkItem {
-  id: 'github' | 'linkedin' | 'instagram';
+  id: 'github' | 'instagram';
   label: string;
   handle: string;
   url: string;
@@ -58,29 +58,22 @@ export const PORTFOLIO_CONFIG = {
     'UI/UX Design',
     'Backend Development',
   ],
-  contactEmailPlaceholder: 'contact@cognexis.example',
-  contactEmailIsPlaceholder: true,
+  contactEmailPlaceholder: 'dhruvitchauhan09@gmail.com',
+  contactEmailIsPlaceholder: false,
   socials: [
     {
       id: 'github',
       label: 'GitHub',
-      handle: 'github.com/your-username',
-      url: 'https://github.com/your-username',
-      isPlaceholder: true,
-    },
-    {
-      id: 'linkedin',
-      label: 'LinkedIn',
-      handle: 'linkedin.com/in/your-profile',
-      url: 'https://linkedin.com/in/your-profile',
-      isPlaceholder: true,
+      handle: 'cognexis-dev',
+      url: 'https://github.com/cognexis-dev',
+      isPlaceholder: false,
     },
     {
       id: 'instagram',
       label: 'Instagram',
-      handle: 'instagram.com/your-handle',
-      url: 'https://instagram.com/your-handle',
-      isPlaceholder: true,
+      handle: '@cognexis.dev',
+      url: 'https://instagram.com/cognexis.dev',
+      isPlaceholder: false,
     },
   ] as SocialLinkItem[],
   skills: [

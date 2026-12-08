@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { AlertCircle, CheckCircle2, Github, Instagram, Linkedin, Mail, Send } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Check, CheckCircle2, Copy, ExternalLink, Github, Instagram, Mail, Send } from 'lucide-react';
 import { motion } from 'motion/react';
 import { PORTFOLIO_CONFIG, type SocialLinkItem } from '../data/portfolio';
 
@@ -25,8 +25,6 @@ function getSocialIcon(id: SocialLinkItem['id']) {
   switch (id) {
     case 'github':
       return <Github className="h-4 w-4" />;
-    case 'linkedin':
-      return <Linkedin className="h-4 w-4" />;
     case 'instagram':
       return <Instagram className="h-4 w-4" />;
   }
@@ -40,11 +38,11 @@ export function ContactSection({ onSelectPlaceholderLink }: ContactSectionProps)
     message: '',
   });
   const [errors, setErrors] = useState<FormErrors>({});
-  const [submitting, setSubmitting] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [submitResult, setSubmitResult] = useState<{
-    type: 'success' | 'unconfigured' | 'error';
     message: string;
   } | null>(null);
+  const mailtoLinkRef = useRef<HTMLAnchorElement | null>(null);
 
   const validate = (values: FormState): FormErrors => {
     const next: FormErrors = {};
@@ -64,7 +62,7 @@ export function ContactSection({ onSelectPlaceholderLink }: ContactSectionProps)
     return next;
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitResult(null);
 
@@ -74,53 +72,38 @@ export function ContactSection({ onSelectPlaceholderLink }: ContactSectionProps)
       return;
     }
 
-    setSubmitting(true);
-    try {
-      const response = await fetch('/api/contact', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-
-      const data = await response.json().catch(() => null);
-
-      if (response.ok && data?.delivered === true) {
-        setSubmitResult({
-          type: 'success',
-          message: 'Your message has been delivered. Thank you for reaching out!',
-        });
-        setForm({ name: '', email: '', subject: '', message: '' });
-      } else if (data?.configured === false) {
-        setSubmitResult({
-          type: 'unconfigured',
-          message:
-            data.message ||
-            'Your inputs were validated, but no email delivery service is configured on this server yet.',
-        });
-      } else {
-        setSubmitResult({
-          type: 'error',
-          message:
-            data?.message ||
-            'Unable to send your message right now. Please verify your details or use direct email.',
-        });
-      }
-    } catch {
-      setSubmitResult({
-        type: 'error',
-        message:
-          'Could not reach the contact server. You can open your email client directly below.',
-      });
-    } finally {
-      setSubmitting(false);
-    }
+    mailtoLinkRef.current?.click();
+    setSubmitResult({
+      message: `Your email draft for ${PORTFOLIO_CONFIG.contactEmailPlaceholder} has been prepared. Review and send it directly in Gmail or your email client.`,
+    });
   };
+
+  const formattedBody = `Hi Dhruvit,\n\nName: ${form.name}\nEmail: ${form.email}\n\n${form.message}`;
 
   const mailtoHref = `mailto:${encodeURIComponent(
     PORTFOLIO_CONFIG.contactEmailPlaceholder
   )}?subject=${encodeURIComponent(form.subject || 'Portfolio Inquiry')}&body=${encodeURIComponent(
-    `Hi Dhruvit,\n\nName: ${form.name}\nEmail: ${form.email}\n\n${form.message}`
+    formattedBody
   )}`;
+
+  const gmailComposeHref = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(
+    PORTFOLIO_CONFIG.contactEmailPlaceholder
+  )}&su=${encodeURIComponent(form.subject || 'Portfolio Inquiry')}&body=${encodeURIComponent(
+    formattedBody
+  )}`;
+
+  const handleCopyMessage = async () => {
+    const textToCopy = `To: ${PORTFOLIO_CONFIG.contactEmailPlaceholder}\nSubject: ${
+      form.subject || 'Portfolio Inquiry'
+    }\n\n${formattedBody}`;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // Clipboard blocked in restricted context
+    }
+  };
 
   return (
     <section id="contact" className="py-20 sm:py-24 bg-white dark:bg-[#060918]">
@@ -157,6 +140,7 @@ export function ContactSection({ onSelectPlaceholderLink }: ContactSectionProps)
                     </p>
                     <a
                       href={`mailto:${PORTFOLIO_CONFIG.contactEmailPlaceholder}`}
+                      target="_top"
                       className="block truncate font-mono text-sm font-medium text-slate-900 hover:text-blue-600 dark:text-white dark:hover:text-blue-400 transition-colors"
                     >
                       {PORTFOLIO_CONFIG.contactEmailPlaceholder}
@@ -194,6 +178,8 @@ export function ContactSection({ onSelectPlaceholderLink }: ContactSectionProps)
                     >
                       {getSocialIcon(social.id)}
                       <span>{social.label}</span>
+                      <span className="text-slate-400 dark:text-slate-500">·</span>
+                      <span className="font-mono text-slate-500 dark:text-slate-400">{social.handle}</span>
                     </a>
                   )
                 )}
@@ -308,35 +294,55 @@ export function ContactSection({ onSelectPlaceholderLink }: ContactSectionProps)
                 )}
               </div>
 
+              {/* Hidden mailto anchor triggered on validated form submit */}
+              <a
+                ref={mailtoLinkRef}
+                href={mailtoHref}
+                target="_top"
+                className="hidden"
+                aria-hidden="true"
+                tabIndex={-1}
+              >
+                Compose Email
+              </a>
+
               {/* Honest Submission Feedback Banner */}
               {submitResult && (
                 <div
                   role="status"
-                  className={`mt-5 rounded-xl border p-4 text-sm ${
-                    submitResult.type === 'success'
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
-                      : submitResult.type === 'unconfigured'
-                      ? 'border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800/80 dark:bg-amber-950/40 dark:text-amber-200'
-                      : 'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950/40 dark:text-red-200'
-                  }`}
+                  className="mt-5 rounded-xl border border-blue-300 bg-blue-50 text-slate-900 dark:border-blue-800/80 dark:bg-blue-950/40 dark:text-slate-100 p-4 text-sm"
                 >
                   <div className="flex items-start gap-2.5">
-                    {submitResult.type === 'success' ? (
-                      <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    ) : (
-                      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
-                    )}
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
                     <div className="space-y-2">
                       <p>{submitResult.message}</p>
-                      {submitResult.type !== 'success' && (
+                      <div className="flex flex-wrap items-center gap-3 pt-1">
+                        <a
+                          href={gmailComposeHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500 transition-colors"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          <span>Open in Gmail</span>
+                        </a>
                         <a
                           href={mailtoHref}
-                          className="inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 hover:opacity-80"
+                          target="_top"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-current/25 px-3 py-1.5 text-xs font-semibold hover:opacity-80 transition-opacity"
                         >
                           <Mail className="h-3.5 w-3.5" />
-                          <span>Open in Email App</span>
+                          <span>Open Mail App</span>
                         </a>
-                      )}
+                        <button
+                          type="button"
+                          onClick={handleCopyMessage}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-current/25 px-3 py-1.5 text-xs font-semibold hover:opacity-80 transition-opacity cursor-pointer"
+                        >
+                          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                          <span>{copied ? 'Copied' : 'Copy Message'}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -345,11 +351,10 @@ export function ContactSection({ onSelectPlaceholderLink }: ContactSectionProps)
               <div className="mt-6 flex items-center justify-end">
                 <button
                   type="submit"
-                  disabled={submitting}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:from-blue-500 hover:to-violet-500 disabled:opacity-60 active:scale-[0.98] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-blue-600/20 hover:from-blue-500 hover:to-violet-500 active:scale-[0.98] transition-all duration-200 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"
                 >
                   <Send className="h-4 w-4" />
-                  <span>{submitting ? 'Sending...' : 'Send Message'}</span>
+                  <span>Send Message</span>
                 </button>
               </div>
             </form>

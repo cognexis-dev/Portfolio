@@ -1,4 +1,4 @@
-import { ArrowUp, Github, Instagram, Linkedin } from 'lucide-react';
+import { ArrowUp, Github, Instagram } from 'lucide-react';
 import { PORTFOLIO_CONFIG, type SocialLinkItem } from '../data/portfolio';
 
 interface FooterProps {
@@ -18,8 +18,6 @@ function getSocialIcon(id: SocialLinkItem['id']) {
   switch (id) {
     case 'github':
       return <Github className="h-4 w-4" />;
-    case 'linkedin':
-      return <Linkedin className="h-4 w-4" />;
     case 'instagram':
       return <Instagram className="h-4 w-4" />;
   }
